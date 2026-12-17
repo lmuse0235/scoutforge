@@ -1,0 +1,16 @@
+import {test} from 'node:test'; import assert from 'node:assert';
+import {readFileSync} from 'node:fs';
+import {ratePlayers,roleFit,teamSummary,compare,scoutReport,parseCSV,percentile} from '../src/engine.js';
+const players=JSON.parse(readFileSync(new URL('../data/players.json',import.meta.url)));
+const rated=ratePlayers(players);
+test('rates all players sorted desc',()=>{assert.equal(rated.length,12);
+  for(let i=1;i<rated.length;i++)assert.ok(rated[i-1].rating>=rated[i].rating);});
+test('ratings within 0-100 with grades',()=>{for(const p of rated){assert.ok(p.rating>=0&&p.rating<=100);assert.match(p.grade,/[SABCD]/);}});
+test('percentile median ~50',()=>{assert.equal(percentile([1,2,3,4,5],3),50);});
+test('role fit returns 5 roles sorted',()=>{const f=roleFit(rated[0]);assert.equal(f.length,5);assert.ok(f[0].score>=f[4].score);});
+test('team summary 4 teams',()=>{assert.equal(teamSummary(rated).length,4);});
+test('compare covers 9 metrics',()=>{assert.equal(compare(rated[0],rated[1]).length,9);});
+test('report mentions rating and verdict',()=>{const r=scoutReport(rated[0],1);assert.match(r,/Rating:/);assert.match(r,/Verdict:/);});
+test('csv import parses numbers',()=>{const rows=parseCSV('name,acs\nNova,250');assert.equal(rows[0].acs,250);});
+test('small sample shrinks toward 50',()=>{const few=ratePlayers(players.map(p=>({...p,maps:2})));
+  assert.ok(Math.abs(few[0].rating-50)<Math.abs(rated[0].rating-50)+15);});

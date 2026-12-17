@@ -1,0 +1,1 @@
+<component name="ProjectRunConfigurationManager"><configuration default="false" name="Tests" type="NodeJSConfigurationType"><node-interpreter>project</node-interpreter><working-dir>$PROJECT_DIR$</working-dir><envs/><node-options/><application-parameters>test/engine.test.js</application-parameters><method v="2"/></configuration></component>

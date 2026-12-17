@@ -1,0 +1,42 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ScoutForge — VALORANT Scouting Analytics</title>
+<style>body{font-family:system-ui;background:#0f1420;color:#e8ecf4;margin:0;padding:24px}h1{color:#00c2ff}
+table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px solid #2a3350;text-align:left}
+tr:hover{background:#1a2238;cursor:pointer}.card{background:#161e30;border-radius:12px;padding:16px;margin:16px 0}
+button,select{background:#00c2ff;border:0;padding:8px 14px;border-radius:8px;font-weight:600;cursor:pointer}
+pre{white-space:pre-wrap}canvas{background:#111827;border-radius:8px}</style></head><body>
+<h1>🎯 ScoutForge</h1><p>VALORANT scouting analytics — percentile ratings, role fit, head-to-head comparison and one-click scouting reports. Sample dataset is synthetic; import your own CSV to scout real data.</p>
+<div class="card"><input type="file" id="csv" accept=".csv"> <button id="reset">Reset sample data</button></div>
+<div class="card"><h2>Power rankings</h2><table id="tbl"><thead><tr><th>#</th><th>Player</th><th>Team</th><th>Role</th><th>Rating</th><th>Grade</th><th>ACS</th><th>KDA</th><th>KAST%</th></tr></thead><tbody></tbody></table></div>
+<div class="card"><h2>Team summary</h2><div id="teams"></div></div>
+<div class="card"><h2>Compare</h2><select id="a"></select> vs <select id="b"></select>
+<canvas id="chart" width="720" height="300"></canvas><div id="cmp"></div></div>
+<div class="card"><h2>Scouting report</h2><pre id="report">Click a player row.</pre>
+<button id="dl">Download report (.md)</button></div>
+<script type="module">
+import {ratePlayers,teamSummary,compare,scoutReport,parseCSV,METRICS} from './src/engine.js';
+let rated=[],selected=null;
+async function load(){const d=await(await fetch('./data/players.json')).json();render(d);}
+function render(players){rated=ratePlayers(players);
+ document.querySelector('#tbl tbody').innerHTML=rated.map((p,i)=>`<tr data-i="${i}"><td>${i+1}</td><td>${p.name}</td><td>${p.tag}</td><td>${p.role}</td><td>${p.rating}</td><td>${p.grade}</td><td>${p.acs}</td><td>${p.kda}</td><td>${p.kast}</td></tr>`).join('');
+ document.querySelectorAll('#tbl tbody tr').forEach(tr=>tr.onclick=()=>{selected=+tr.dataset.i;
+   document.getElementById('report').textContent=scoutReport(rated[selected],selected+1);});
+ document.getElementById('teams').innerHTML=teamSummary(rated).map(t=>`<p><b>${t.team}</b> rating ${t.rating} · star ${t.star} · weakest link ${t.weakest}</p>`).join('');
+ for(const id of['a','b']){const s=document.getElementById(id);
+   s.innerHTML=rated.map((p,i)=>`<option value="${i}">${p.name}</option>`).join('');}
+ document.getElementById('b').value=1; draw();}
+function draw(){const A=rated[+document.getElementById('a').value],B=rated[+document.getElementById('b').value];
+ const c=document.getElementById('chart').getContext('2d');c.clearRect(0,0,720,300);
+ METRICS.forEach((m,i)=>{const y=20+i*30;c.fillStyle='#e8ecf4';c.fillText(m.toUpperCase(),10,y+12);
+  c.fillStyle='#00c2ff';c.fillRect(90,y,A.pct[m]*2.6,10);
+  c.fillStyle='#ff4655';c.fillRect(90,y+13,B.pct[m]*2.6,10);});
+ c.fillStyle='#00c2ff';c.fillText(A.name,600,30);c.fillStyle='#ff4655';c.fillText(B.name,600,50);
+ document.getElementById('cmp').innerHTML=compare(A,B).map(r=>`<p>${r.metric.toUpperCase()}: ${r.a} vs ${r.b} → <b>${r.winner}</b></p>`).join('');}
+document.getElementById('a').onchange=draw;document.getElementById('b').onchange=draw;
+document.getElementById('reset').onclick=load;
+document.getElementById('csv').onchange=async e=>{render(parseCSV(await e.target.files[0].text()));};
+document.getElementById('dl').onclick=()=>{if(selected===null)return;
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([scoutReport(rated[selected],selected+1)],{type:'text/markdown'}));
+ a.download=`scout-${rated[selected].name}.md`;a.click();};
+load();
+</script></body></html>
